@@ -172,7 +172,7 @@ export default function CheckoutPage({
               <CheckoutIcon name="arrow" className="h-4 w-4" />
             </button>
             <button
-              onClick={() => onNavigate("bookings")}
+              onClick={() => onNavigate("MyBookingsPage")}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#10231d]/15 px-6 py-4 text-sm font-bold transition hover:bg-[#f4f1e8]"
             >
               View my bookings

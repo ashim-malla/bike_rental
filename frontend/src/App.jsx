@@ -6,6 +6,7 @@ import SignupPage from "./pages/SignupPage"
 import MotorbikesPage from "./pages/BikesPage"
 import DashboardPage from "./pages/DashboardPage"
 import MyBookingsPage from "./pages/MyBookingsPage"
+import AdminDashboardPage from "./pages/AdminDashboardPage"
 
 const API = "http://127.0.0.1:8000"
 
@@ -607,6 +608,7 @@ function MotorbikeDetailPage({
                     returnDate: selectedEnd,
                     rentalDays,
                     totalCost,
+
                   })
                 }
                 disabled={!selectionComplete}
@@ -890,38 +892,107 @@ function MotorbikeDetailPage({
   )
 }
 
+const pagePaths = {
+  home: "/",
+  login: "/login",
+  signup: "/signup",
+  motorbikes: "/motorbikes",
+  scooter: "/scooter",
+  street: "/street",
+  adventure: "/adventure",
+  dashboard: "/dashboard",
+  bookings: "/bookings",
+  admin: "/admin",
+}
+
+const pathToPage = Object.fromEntries(
+  Object.entries(pagePaths).map(([page, path]) => [path, page]),
+)
+const getPageFromUrl = () => pathToPage[window.location.pathname] ?? "home"
+
 export default function App() {
   const [rentalType, setRentalType] = useState("daily")
   const [bookingMessage, setBookingMessage] = useState("")
-  const [page, setPage] = useState("home")
   const [currentUser, setCurrentUser] = useState(null)
+  const [page, setPage] = useState(getPageFromUrl)
   const [detailMotorbike, setDetailMotorbike] = useState(null)
   const [checkoutBooking, setCheckoutBooking] = useState(null)
+  const [authChecking, setAuthChecking] = useState(() =>
+    Boolean(localStorage.getItem("spokeToken")),
+  )
 
-const [fleet, setFleet] = useState([])
+  const [fleet, setFleet] = useState([])
 
-useEffect(() => {
-  let ignore = false
-  fetch(`${API}/api/bikes/`)
-    .then((res) => {
-      if (!res.ok) throw new Error("Request failed")
-      return res.json()
-    })
-    .then((data) => {
-      if (!ignore) setFleet(data)
-    })
-    .catch(() => {
-      if (!ignore) setFleet([])
-    })
-  return () => {
-    ignore = true
-  }
-}, [])
 
-  const openPage = (nextPage) => {
+  useEffect(() => {
+    let ignore = false
+    fetch(`${API}/api/bikes/`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Request failed")
+        return res.json()
+      })
+      .then((data) => {
+        if (!ignore) setFleet(data)
+      })
+      .catch(() => {
+        if (!ignore) setFleet([])
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const token = localStorage.getItem("spokeToken")
+    if (!token) return
+    let ignore = false
+
+    fetch(`${API}/api/auth/me/`, {
+      headers: { Authorization: `Token ${token}` },
+    })
+      .then((res) => {
+        if (res.status === 401) {
+          localStorage.removeItem("spokeToken")
+          return null
+        }
+        return res.ok ? res.json() : null
+      })
+      .then((user) => {
+        if (user && !ignore) setCurrentUser(user)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!ignore) setAuthChecking(false)
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  const openPage = (nextPage, { replace = false } = {}) => {
     setPage(nextPage)
+    const url = pagePaths[nextPage] ?? window.location.pathname
+    if (replace) {
+      window.history.replaceState({ page: nextPage }, "", url)
+    } else {
+      window.history.pushState({ page: nextPage }, "", url)
+    }
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
+
+  useEffect(() => {
+    window.history.replaceState({ page }, "")
+
+    const handlePopState = (event) => {
+      setPage(event.state?.page ?? getPageFromUrl())
+      window.scrollTo({ top: 0 })
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleLogout = () => {
     const token = localStorage.getItem("spokeToken")
@@ -939,14 +1010,15 @@ useEffect(() => {
     setBookingMessage("Great choice — 12 motorbikes are available near Thamel.")
   }
 
-  const completeAuthentication = (user) => {
+  const completeAuthentication = (user, token, destination) => {
+    if (token) localStorage.setItem("spokeToken", token)
     setCurrentUser(user)
-    openPage("home")
+    openPage(destination ?? (user.is_staff ? "admin" : "home"), { replace: true })
   }
 
   const openMotorbikeDetail = (motorbike, category, from = category) => {
-  setDetailMotorbike({ motorbike, category, from })
-  openPage("motorbike-detail")
+    setDetailMotorbike({ motorbike, category, from })
+    openPage("motorbike-detail")
   }
 
   const openCheckout = (booking) => {
@@ -979,6 +1051,7 @@ useEffect(() => {
         currentUser={currentUser}
         onBack={() => openPage("motorbike-detail")}
         onHome={() => openPage("home")}
+        onNavigate={openPage}
       />
     )
   }
@@ -992,6 +1065,55 @@ useEffect(() => {
         onCheckout={openCheckout}
         onHome={() => openPage("home")}
       />
+    )
+  }
+
+  if (page === "admin") {
+    if (!currentUser) {
+      return authChecking ? (
+        <main className="grid min-h-screen place-items-center bg-[#f4f1e8] text-sm text-[#718078]">
+          Loading…
+        </main>
+      ) : (
+        <LoginPage onNavigate={openPage} onAuthenticated={completeAuthentication} />
+      )
+    }
+
+    if (!currentUser.is_staff) {
+      return (
+        <main className="grid min-h-screen place-items-center bg-[#f4f1e8] px-5 text-center">
+          <div>
+            <p className="text-lg font-bold">This page is for staff only.</p>
+            <button
+              onClick={() => openPage("home")}
+              className="mt-4 rounded-full bg-[#d9ff57] px-6 py-3 text-sm font-bold"
+            >
+              Back home
+            </button>
+          </div>
+        </main>
+      )
+    }
+
+    return (
+      <AdminDashboardPage
+        currentUser={currentUser}
+        onHome={() => openPage("home")}
+        onLogout={() => {
+          handleLogout()
+          openPage("home")
+        }}
+      />
+    )
+  }
+
+  if ((page === "dashboard" || page === "bookings") && !currentUser) {
+    return authChecking ? (
+      <main className="grid min-h-screen place-items-center bg-[#f4f1e8] text-sm text-[#718078]">
+        Loading…
+      </main>
+    ) : (
+      <LoginPage onNavigate={openPage} onAuthenticated={completeAuthentication} />
     )
   }
 
@@ -1012,26 +1134,26 @@ useEffect(() => {
     )
   }
 
-if (page === "bookings") {
-  return currentUser ? (
-    <MyBookingsPage
-      onHome={() => openPage("home")}
-      onDashboard={() => openPage("dashboard")}
-      onBrowse={() => openPage("motorbikes")}
-    />
-  ) : (
-    <LoginPage onNavigate={openPage} onAuthenticated={completeAuthentication} />
-  )
-}
+  if (page === "bookings") {
+    return currentUser ? (
+      <MyBookingsPage
+        onHome={() => openPage("home")}
+        onDashboard={() => openPage("dashboard")}
+        onBrowse={() => openPage("motorbikes")}
+      />
+    ) : (
+      <LoginPage onNavigate={openPage} onAuthenticated={completeAuthentication} />
+    )
+  }
 
-if (page === "motorbikes") {
-  return (
-    <MotorbikesPage
-      onBack={() => openPage("home")}
-      onViewMotorbike={openMotorbikeDetail}
-    />
-  )
-}
+  if (page === "motorbikes") {
+    return (
+      <MotorbikesPage
+        onBack={() => openPage("home")}
+        onViewMotorbike={openMotorbikeDetail}
+      />
+    )
+  }
 
   if (availabilityPages[page]) {
     return (

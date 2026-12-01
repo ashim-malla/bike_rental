@@ -7,6 +7,8 @@ from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from django.db.models import Count, Q
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 
 from .models import Profile
 
@@ -20,8 +22,8 @@ def user_payload(user):
         "name": user.get_full_name() or user.username,
         "email": user.email,
         "phone": profile.phone if profile else "",
+        "is_staff": user.is_staff,
     }
-
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -96,3 +98,27 @@ def me_view(request):
 def logout_view(request):
     Token.objects.filter(user=request.user).delete()
     return Response(status=204)
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_customer_list(request):
+    phones = dict(Profile.objects.values_list("user_id", "phone"))
+    users = (
+        User.objects.filter(is_staff=False)
+        .annotate(booking_count=Count("bookings"))
+        .order_by("-date_joined")
+    )
+    return Response(
+        [
+            {
+                "id": u.id,
+                "name": u.get_full_name() or u.username,
+                "email": u.email,
+                "phone": phones.get(u.id, ""),
+                "joined": u.date_joined.date().isoformat(),
+                "booking_count": u.booking_count,
+            }
+            for u in users
+        ]
+    )

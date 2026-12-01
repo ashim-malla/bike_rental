@@ -18,7 +18,36 @@ class Bike(models.Model):
     availability = models.BooleanField(default=True)
     registration_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
 
+class Booking(models.Model):
+    STATUS_CHOICES = [("confirmed", "Confirmed"), ("cancelled", "Cancelled")]
+    PAYMENT_CHOICES = [("pickup", "Pay at pickup"), ("online", "Pay online")]
 
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bookings"
+    )
+    bike = models.ForeignKey(Bike, on_delete=models.PROTECT, related_name="bookings")
+    pickup_date = models.DateField()
+    return_date = models.DateField()
+    total_cost = models.PositiveIntegerField()
+    payment_method = models.CharField(
+        max_length=10, choices=PAYMENT_CHOICES, default="pickup"
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="confirmed")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pickup_date", "-id"]
+
+    @property
+    def rental_days(self):
+        return (self.return_date - self.pickup_date).days + 1
+
+    @property
+    def reference(self):
+        return f"SPK-{self.pk:05d}"
+
+    def __str__(self):
+        return f"{self.reference} {self.user} {self.bike}"
 
 def __str__(self):
     return f"{self.brand} {self.name}"
