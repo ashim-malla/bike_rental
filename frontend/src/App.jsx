@@ -8,6 +8,7 @@ import MotorbikesPage from "./pages/BikesPage"
 import DashboardPage from "./pages/DashboardPage"
 import MyBookingsPage from "./pages/MyBookingsPage"
 import AdminDashboardPage from "./pages/AdminDashboardPage"
+import ContactUsPage from "./pages/ContactUsPage"
 
 function Icon({ name, className = "h-5 w-5" }) {
   const paths = {
@@ -166,7 +167,7 @@ function MotorbikeAvailabilityPage({ category, onViewMotorbike }) {
       <header className="bg-[#132a22] text-white">
         <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-12 sm:px-8 lg:px-12 lg:pb-20 lg:pt-16">
           <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
-            <Icon name="location" className="h-4 w-4" /> Kathmandu Valley
+            <Icon name="location" className="h-4 w-4" /> Pokhara
           </p>
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div>
@@ -943,18 +944,13 @@ const pagePaths = {
   dashboard: "/dashboard",
   bookings: "/bookings",
   admin: "/admin",
+  contact: "/contact",
 }
 
 const pathToPage = Object.fromEntries(
   Object.entries(pagePaths).map(([page, path]) => [path, page]),
 )
 const getPageFromUrl = () => pathToPage[window.location.pathname] ?? "home"
-
-function toLocalDateInput(date) {
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 function readStoredDetail() {
   try {
@@ -982,14 +978,6 @@ function readStoredCheckout() {
 }
 
 export default function App() {
-  const [rentalType, setRentalType] = useState("daily")
-  const [pickupDateInput, setPickupDateInput] = useState(() =>
-    toLocalDateInput(new Date()),
-  )
-  const [returnDateInput, setReturnDateInput] = useState(() =>
-    toLocalDateInput(addDays(new Date(), 2)),
-  )
-  const [bookingMessage, setBookingMessage] = useState("")
   const [searchDates, setSearchDates] = useState(null)
   const [currentUser, setCurrentUser] = useState(null)
   const [page, setPage] = useState(getPageFromUrl)
@@ -1099,25 +1087,6 @@ export default function App() {
     }
   }
 
-  const submitBooking = () => {
-    setBookingMessage("")
-    if (
-      rentalType === "daily" &&
-      pickupDateInput &&
-      returnDateInput &&
-      returnDateInput < pickupDateInput
-    ) {
-      setBookingMessage("Return date cannot be before pickup date.")
-      return
-    }
-    setSearchDates(
-      rentalType === "daily"
-        ? { pickupDate: pickupDateInput, returnDate: returnDateInput }
-        : { pickupDate: pickupDateInput, returnDate: pickupDateInput },
-    )
-    openPage("motorbikes")
-  }
-
   const completeAuthentication = (user, token, destination) => {
     if (token) localStorage.setItem("spokeToken", token)
     setCurrentUser(user)
@@ -1167,6 +1136,15 @@ export default function App() {
         <SignupPage
           onNavigate={openPage}
           onAuthenticated={completeAuthentication}
+        />
+      )
+    }
+
+    if (page === "contact") {
+      return (
+        <ContactUsPage
+          currentUser={currentUser}
+          onBrowse={() => openPage("motorbikes")}
         />
       )
     }
@@ -1299,7 +1277,7 @@ export default function App() {
 
     return (
       <main className="min-h-screen overflow-hidden bg-[#f4f1e8] text-[#10231d]">
-        <section className="relative min-h-[720px] bg-[#132a22] text-white lg:min-h-[770px]">
+        <section className="relative min-h-[460px] bg-[#132a22] text-white lg:min-h-[520px]">
           <div className="absolute inset-0 lg:left-[49%]">
             <img
               src="https://images.unsplash.com/photo-1674271641929-9a109157bf02?auto=format&fit=crop&w=1500&q=88"
@@ -1309,9 +1287,9 @@ export default function App() {
             <div className="absolute inset-0 bg-gradient-to-b from-[#132a22]/30 via-[#132a22]/25 to-[#132a22] lg:bg-gradient-to-r lg:from-[#132a22] lg:via-[#132a22]/20 lg:to-transparent" />
           </div>
 
-          <div className="relative z-10 mx-auto max-w-[1440px] px-5 pt-14 sm:px-8 lg:px-12 lg:pt-20">
+          <div className="relative z-10 mx-auto max-w-[1440px] px-5 pb-14 pt-12 sm:px-8 lg:px-12 lg:pb-16 lg:pt-16">
             <div className="max-w-[660px]">
-              <p className="mb-6 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
+              <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
                 <Icon name="spark" className="h-4 w-4" /> Your city, your ride
               </p>
               <h1 className="max-w-[640px] text-[54px] font-semibold leading-[0.93] tracking-[-0.055em] sm:text-[76px] lg:text-[92px]">
@@ -1321,101 +1299,21 @@ export default function App() {
                   Ride easy.
                 </span>
               </h1>
-              <p className="mt-7 max-w-[500px] text-base leading-7 text-white/72 sm:text-lg">
+              <p className="mt-5 max-w-[500px] text-base leading-7 text-white/72 sm:text-lg">
                 Premium motorbikes, ready when you are. Move through the city and
                 beyond on your own terms.
               </p>
             </div>
 
-            <div
-              id="book"
-              className="mt-10 w-full max-w-[1050px] scroll-mt-28 rounded-[22px] bg-[#fffdf7] p-2 text-[#10231d] shadow-[0_24px_80px_rgba(0,0,0,0.22)] lg:mt-14"
-            >
-              <div className="flex gap-1 p-1 pb-2">
-                {["daily", "hourly"].map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => setRentalType(type)}
-                    className={`rounded-full px-5 py-2 text-xs font-bold capitalize transition ${rentalType === type
-                      ? "bg-[#10231d] text-white"
-                      : "text-[#627069] hover:bg-black/5"
-                      }`}
-                  >
-                    {type} rental
-                  </button>
-                ))}
-              </div>
-              <div className="grid overflow-hidden rounded-2xl border border-[#10231d]/10 bg-white sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_auto]">
-                <label className="flex items-center gap-4 border-b border-[#10231d]/10 px-5 py-4 sm:border-r lg:border-b-0">
-                  <Icon
-                    name="location"
-                    className="h-5 w-5 shrink-0 text-[#56704c]"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#7b867f]">
-                      Pick-up location
-                    </span>
-                    <select className="mt-1 w-full appearance-none bg-transparent text-sm font-semibold outline-none">
-                      <option>Thamel hub</option>
-                      <option>Durbar Marg</option>
-                      <option>Patan hub</option>
-                    </select>
-                  </span>
-                  <Icon name="chevron" className="h-4 w-4" />
-                </label>
-                <label className="flex items-center gap-4 border-b border-[#10231d]/10 px-5 py-4 sm:border-r lg:border-b-0">
-                  <Icon
-                    name="calendar"
-                    className="h-5 w-5 shrink-0 text-[#56704c]"
-                  />
-                  <span>
-                    <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#7b867f]">
-                      Pick-up
-                    </span>
-                    <input
-                      type="date"
-                      value={pickupDateInput}
-                      onChange={(event) => setPickupDateInput(event.target.value)}
-                      className="mt-1 w-full bg-transparent text-sm font-semibold outline-none"
-                    />
-                  </span>
-                </label>
-                <label className="flex items-center gap-4 px-5 py-4 sm:border-r">
-                  <Icon
-                    name={rentalType === "daily" ? "calendar" : "clock"}
-                    className="h-5 w-5 shrink-0 text-[#56704c]"
-                  />
-                  <span>
-                    <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#7b867f]">
-                      {rentalType === "daily" ? "Return" : "Duration"}
-                    </span>
-                    {rentalType === "daily" ? (
-                      <input
-                        type="date"
-                        value={returnDateInput}
-                        onChange={(event) => setReturnDateInput(event.target.value)}
-                        className="mt-1 w-full bg-transparent text-sm font-semibold outline-none"
-                      />
-                    ) : (
-                      <select className="mt-1 bg-transparent text-sm font-semibold outline-none">
-                        <option>4 hours</option>
-                        <option>8 hours</option>
-                      </select>
-                    )}
-                  </span>
-                </label>
-                <button
-                  onClick={submitBooking}
-                  className="m-2 flex items-center justify-center gap-3 rounded-xl bg-[#d9ff57] px-7 py-4 text-sm font-bold transition hover:bg-[#c7ef42]"
-                >
-                  Find a motorbike <Icon name="arrow" className="h-4 w-4" />
-                </button>
-              </div>
-              {bookingMessage && (
-                <p className="px-4 py-3 text-sm font-semibold text-[#8a2f25]">
-                  {bookingMessage}
-                </p>
-              )}
+            <div className="mt-8 flex flex-wrap items-center gap-4 lg:mt-9">
+              <button
+                type="button"
+                onClick={() => openPage("motorbikes")}
+                className="inline-flex items-center gap-3 rounded-full bg-[#d9ff57] px-8 py-4 text-sm font-bold text-[#10231d] shadow-[0_18px_45px_rgba(0,0,0,0.22)] transition hover:bg-[#c7ef42]"
+              >
+                Browse bikes
+                <Icon name="arrow" className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </section>

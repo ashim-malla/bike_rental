@@ -68,9 +68,8 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => navigateTo("motorbikes")}
-            className={`transition hover:text-[#d9ff57] ${
-              isFleetActive ? "text-[#d9ff57]" : ""
-            }`}
+            className={`transition hover:text-[#d9ff57] ${isFleetActive ? "text-[#d9ff57]" : ""
+              }`}
           >
             Our motorbikes
           </button>
@@ -79,9 +78,8 @@ export default function Navbar({
             <button
               type="button"
               onClick={() => navigateTo("bookings")}
-              className={`transition hover:text-[#d9ff57] ${
-                currentPage === "bookings" ? "text-[#d9ff57]" : ""
-              }`}
+              className={`transition hover:text-[#d9ff57] ${currentPage === "bookings" ? "text-[#d9ff57]" : ""
+                }`}
             >
               My bookings
             </button>
@@ -96,10 +94,12 @@ export default function Navbar({
           </button>
           <button
             type="button"
-            onClick={() => navigateSection("locations")}
-            className="transition hover:text-[#d9ff57]"
+            onClick={() => navigateTo("contact")}
+            className={`transition hover:text-[#d9ff57] ${
+              currentPage === "contact" ? "text-[#d9ff57]" : ""
+            }`}
           >
-            Locations
+            Contact Us
           </button>
         </div>
 
@@ -109,9 +109,8 @@ export default function Navbar({
             <button
               type="button"
               onClick={() => navigateTo(accountPage)}
-              className={`flex items-center gap-2.5 text-sm font-semibold transition hover:text-[#d9ff57] ${
-                currentPage === accountPage ? "text-[#d9ff57]" : ""
-              }`}
+              className={`flex items-center gap-2.5 text-sm font-semibold transition hover:text-[#d9ff57] ${currentPage === accountPage ? "text-[#d9ff57]" : ""
+                }`}
               aria-label="Open my dashboard"
             >
               <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xs text-[#d9ff57]">
@@ -133,7 +132,7 @@ export default function Navbar({
             onClick={() => navigateTo("motorbikes")}
             className="rounded-full bg-[#d9ff57] px-6 py-3 text-sm font-bold text-[#10231d] transition hover:bg-white"
           >
-            Book a motorbike
+            Book Now
           </button>
         </div>
 
@@ -201,10 +200,10 @@ export default function Navbar({
             </button>
             <button
               type="button"
-              onClick={() => navigateSection("locations")}
+              onClick={() => navigateTo("contact")}
               className="text-left"
             >
-              Locations
+              Contact Us
             </button>
 
             {currentUser && (
@@ -238,7 +237,7 @@ export default function Navbar({
               onClick={() => navigateTo("motorbikes")}
               className="block w-full rounded-xl bg-[#d9ff57] px-3 py-2.5 text-center text-xs font-bold text-[#10231d]"
             >
-              Book a motorbike
+              Book Now
             </button>
           </div>
         </div>

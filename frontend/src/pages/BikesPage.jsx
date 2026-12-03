@@ -106,7 +106,7 @@ export default function MotorbikesPage({
       <header className="bg-[#132a22] text-white">
         <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-12 sm:px-8 lg:px-12 lg:pb-20 lg:pt-16">
           <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
-            <Icon name="location" className="h-4 w-4" /> Kathmandu Valley
+            <Icon name="location" className="h-4 w-4" /> Pokhara
           </p>
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div>
