@@ -29,42 +29,16 @@ function AuthIcon({ name, className = "h-5 w-5" }) {
   )
 }
 
-function BrandMark({ inverse = false }) {
-  return (
-    <>
-      <span
-        className={`grid h-10 w-10 place-items-center rounded-full border ${
-          inverse ? "border-white/30" : "border-[#10231d]/20"
-        }`}
-      >
-        <span
-          className={`h-4 w-4 rounded-full border-[5px] ${
-            inverse ? "border-[#d9ff57]" : "border-[#607a54]"
-          }`}
-        />
-      </span>
-      <span className="text-[22px] font-bold tracking-[-0.04em]">spoke.</span>
-    </>
-  )
-}
-
 export { AuthIcon }
 
-export default function AuthLayout({ children, onHome }) {
+export default function AuthLayout({ children }) {
   return (
-    <main className="grid min-h-screen bg-[#f4f1e8] text-[#10231d] lg:grid-cols-[0.82fr_1.18fr]">
+    <main className="grid min-h-[calc(100vh-81px)] bg-[#f4f1e8] text-[#10231d] lg:grid-cols-[0.82fr_1.18fr]">
       <section className="relative hidden overflow-hidden bg-[#132a22] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute -right-32 top-1/2 h-[460px] w-[460px] -translate-y-1/2 rounded-full border border-white/10" />
         <div className="absolute -right-16 top-1/2 h-[320px] w-[320px] -translate-y-1/2 rounded-full border border-[#d9ff57]/25" />
-        <button
-          onClick={onHome}
-          className="relative z-10 flex w-fit items-center gap-3"
-          aria-label="Back to Spoke home"
-        >
-          <BrandMark inverse />
-        </button>
 
-        <div className="relative z-10 max-w-lg">
+        <div className="relative z-10 my-auto max-w-lg">
           <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
             <AuthIcon name="spark" className="h-4 w-4" /> Your next ride starts
             here
@@ -94,25 +68,8 @@ export default function AuthLayout({ children, onHome }) {
         </div>
       </section>
 
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
-        <div className="w-full max-w-[510px]">
-          <div className="mb-12 flex items-center justify-between lg:hidden">
-            <button
-              onClick={onHome}
-              className="flex items-center gap-3"
-              aria-label="Back to Spoke home"
-            >
-              <BrandMark />
-            </button>
-            <button
-              onClick={onHome}
-              className="flex items-center gap-2 text-sm font-semibold"
-            >
-              <AuthIcon name="arrow" className="h-4 w-4 rotate-180" /> Home
-            </button>
-          </div>
-          {children}
-        </div>
+      <section className="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
+        <div className="w-full max-w-[510px]">{children}</div>
       </section>
     </main>
   )

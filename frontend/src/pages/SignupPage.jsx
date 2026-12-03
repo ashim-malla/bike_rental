@@ -1,7 +1,6 @@
 import { useState } from "react"
 import AuthLayout, { AuthIcon } from "../components/AuthLayout"
-
-const API = "http://127.0.0.1:8000"
+import { API } from "../config"
 
 export default function SignupPage({ onNavigate, onAuthenticated }) {
   const [formError, setFormError] = useState("")
@@ -44,7 +43,7 @@ export default function SignupPage({ onNavigate, onAuthenticated }) {
   }
 
   return (
-    <AuthLayout onHome={() => onNavigate("home")}>
+    <AuthLayout>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#607a54]">
         Join Spoke
       </p>

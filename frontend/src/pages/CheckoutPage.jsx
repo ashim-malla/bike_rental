@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { API } from "../config"
 
 function CheckoutIcon({ name, className = "h-5 w-5" }) {
   const paths = {
@@ -42,8 +43,6 @@ function CheckoutIcon({ name, className = "h-5 w-5" }) {
 
 const inputClassName =
   "w-full rounded-xl border border-[#10231d]/15 bg-white px-4 py-3.5 text-sm outline-none transition placeholder:text-[#8e9893] focus:border-[#607a54] focus:ring-4 focus:ring-[#607a54]/10"
-
-const API = "http://127.0.0.1:8000"
 
 // Local date as YYYY-MM-DD (toISOString would shift the day in Nepal's timezone)
 const toDateString = (date) => {
@@ -117,7 +116,7 @@ export default function CheckoutPage({
 
   if (confirmed) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f4f1e8] px-5 py-12 text-[#10231d]">
+      <main className="grid min-h-[calc(100vh-81px)] place-items-center bg-[#f4f1e8] px-5 py-12 text-[#10231d]">
         <section className="w-full max-w-2xl overflow-hidden rounded-[30px] bg-white text-center shadow-[0_20px_70px_rgba(16,35,29,0.12)]">
           <div className="bg-[#132a22] px-8 py-12 text-white">
             <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-[#d9ff57] text-[#10231d]">
@@ -172,7 +171,7 @@ export default function CheckoutPage({
               <CheckoutIcon name="arrow" className="h-4 w-4" />
             </button>
             <button
-              onClick={() => onNavigate("MyBookingsPage")}
+              onClick={() => onNavigate("bookings")}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#10231d]/15 px-6 py-4 text-sm font-bold transition hover:bg-[#f4f1e8]"
             >
               View my bookings
@@ -185,19 +184,14 @@ export default function CheckoutPage({
 
   return (
     <main className="min-h-screen bg-[#f4f1e8] text-[#10231d]">
-      <header className="bg-[#132a22] text-white">
-        <nav className="mx-auto flex max-w-[1280px] items-center justify-between px-5 py-6 sm:px-8 lg:px-12">
+      <div className="border-b border-white/10 bg-[#132a22] text-white">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between px-5 py-4 sm:px-8 lg:px-12">
           <button
-            onClick={onHome}
-            className="flex items-center gap-3"
-            aria-label="Back to Spoke home"
+            onClick={onBack}
+            className="flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-xs font-semibold transition hover:border-[#d9ff57] hover:text-[#d9ff57]"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-full border border-white/30">
-              <span className="h-4 w-4 rounded-full border-[5px] border-[#d9ff57]" />
-            </span>
-            <span className="text-[22px] font-bold tracking-[-0.04em]">
-              spoke.
-            </span>
+            <CheckoutIcon name="arrow" className="h-4 w-4 rotate-180" />
+            Back to motorbike
           </button>
           <div className="hidden items-center gap-3 text-xs font-semibold text-white/45 sm:flex">
             <span>Choose dates</span>
@@ -206,15 +200,8 @@ export default function CheckoutPage({
             <span className="h-px w-7 bg-white/20" />
             <span>Confirmed</span>
           </div>
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-sm font-semibold transition hover:border-[#d9ff57] hover:text-[#d9ff57]"
-          >
-            <CheckoutIcon name="arrow" className="h-4 w-4 rotate-180" />
-            Back
-          </button>
-        </nav>
-      </header>
+        </div>
+      </div>
 
       <div className="mx-auto max-w-[1280px] px-5 py-10 sm:px-8 lg:px-12 lg:py-16">
         <div className="mb-9">
@@ -271,6 +258,7 @@ export default function CheckoutPage({
                     type="tel"
                     autoComplete="tel"
                     required
+                    defaultValue={currentUser?.phone || ""}
                     placeholder="+977 98XXXXXXXX"
                     className={inputClassName}
                   />
@@ -284,6 +272,7 @@ export default function CheckoutPage({
                     type="email"
                     autoComplete="email"
                     required
+                    defaultValue={currentUser?.email || ""}
                     placeholder="you@example.com"
                     className={inputClassName}
                   />

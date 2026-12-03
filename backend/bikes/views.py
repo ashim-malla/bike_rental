@@ -1,22 +1,58 @@
 from datetime import date
+from django.db import transaction
+from django.db.models import Exists, OuterRef, ProtectedError
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.generics import ListAPIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from .models import Bike, Booking
 from .serializers import BikeSerializer, BookingSerializer
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
 
 
 class BikeList(ListAPIView):
     serializer_class = BikeSerializer
 
     def get_queryset(self):
-        queryset = Bike.objects.all()
+        today = timezone.localdate()
+        maintenance_exists = Booking.objects.filter(
+            bike=OuterRef("pk"),
+            status="maintenance",
+            return_date__gte=today,
+        )
+        queryset = Bike.objects.annotate(in_maintenance=Exists(maintenance_exists))
         category = self.request.query_params.get("category")
         if category:
             queryset = queryset.filter(category=category)
         return queryset
+
+
+@api_view(["GET"])
+def bike_booked_dates(request, pk):
+    bike = Bike.objects.filter(pk=pk).first()
+    if bike is None:
+        return Response({"detail": "Motorbike not found."}, status=404)
+
+    today = timezone.localdate()
+    bookings = (
+        Booking.objects.filter(
+            bike=bike,
+            status__in=("pending", "confirmed", "picked_up", "maintenance"),
+            return_date__gte=today,
+        )
+        .order_by("pickup_date")
+        .values("pickup_date", "return_date", "status")
+    )
+    return Response(
+        [
+            {
+                "pickup_date": b["pickup_date"].isoformat(),
+                "return_date": b["return_date"].isoformat(),
+                "status": b["status"],
+            }
+            for b in bookings
+        ]
+    )
 
 
 @api_view(["GET", "POST"])
@@ -33,33 +69,15 @@ def booking_list(request):
     except (TypeError, ValueError):
         return Response({"detail": "Please choose a motorbike."}, status=400)
 
-    bike = Bike.objects.filter(pk=bike_id).first()
-    if bike is None:
-        return Response({"detail": "That motorbike does not exist."}, status=400)
-    if not bike.availability:
-        return Response({"detail": "This motorbike is not available."}, status=400)
-
     try:
         pickup = date.fromisoformat(request.data.get("pickup_date") or "")
         return_day = date.fromisoformat(request.data.get("return_date") or "")
     except (TypeError, ValueError):
         return Response({"detail": "Please choose valid dates."}, status=400)
 
-    if pickup < date.today() or return_day < pickup:
+    if pickup < timezone.localdate() or return_day < pickup:
         return Response(
             {"detail": "Pickup can't be in the past, and return can't be before pickup."},
-            status=400,
-        )
-
-    clash = Booking.objects.filter(
-        bike=bike,
-        status="confirmed",
-        pickup_date__lte=return_day,
-        return_date__gte=pickup,
-    ).exists()
-    if clash:
-        return Response(
-            {"detail": "This motorbike is already booked for some of those dates."},
             status=400,
         )
 
@@ -67,15 +85,37 @@ def booking_list(request):
     if payment not in ("pickup", "online"):
         payment = "pickup"
 
-    days = (return_day - pickup).days + 1
-    booking = Booking.objects.create(
-        user=request.user,
-        bike=bike,
-        pickup_date=pickup,
-        return_date=return_day,
-        total_cost=bike.rate * days,
-        payment_method=payment,
-    )
+    with transaction.atomic():
+        bike = Bike.objects.select_for_update().filter(pk=bike_id).first()
+        if bike is None:
+            return Response({"detail": "That motorbike does not exist."}, status=400)
+        if not bike.availability or Booking.objects.filter(
+            bike=bike, status="maintenance", return_date__gte=timezone.localdate()
+        ).exists():
+            return Response({"detail": "This motorbike is not available."}, status=400)
+
+        clash = Booking.objects.filter(
+            bike=bike,
+            status__in=("pending", "confirmed", "picked_up", "maintenance"),
+            pickup_date__lte=return_day,
+            return_date__gte=pickup,
+        ).exists()
+        if clash:
+            return Response(
+                {"detail": "This motorbike is already booked for some of those dates."},
+                status=400,
+            )
+
+        days = (return_day - pickup).days + 1
+        booking = Booking.objects.create(
+            user=request.user,
+            bike=bike,
+            pickup_date=pickup,
+            return_date=return_day,
+            total_cost=bike.rate * days,
+            payment_method=payment,
+        )
+
     return Response(BookingSerializer(booking, context=context).data, status=201)
 
 
@@ -87,9 +127,17 @@ def booking_cancel(request, pk):
     )
     if booking is None:
         return Response({"detail": "Booking not found."}, status=404)
-    if booking.status == "cancelled":
-        return Response({"detail": "This booking is already cancelled."}, status=400)
-    if booking.return_date < date.today():
+    if booking.status in ("cancelled", "rejected", "returned"):
+        return Response(
+            {"detail": f"Bookings marked as {booking.status} can't be cancelled."},
+            status=400,
+        )
+    if booking.status == "picked_up":
+        return Response(
+            {"detail": "Active rentals already picked up can't be cancelled online."},
+            status=400,
+        )
+    if booking.return_date < timezone.localdate():
         return Response({"detail": "Past bookings can't be cancelled."}, status=400)
 
     booking.status = "cancelled"
@@ -98,9 +146,11 @@ def booking_cancel(request, pk):
 
 def booking_with_customer(booking, request):
     data = BookingSerializer(booking, context={"request": request}).data
+    profile = getattr(booking.user, "profile", None)
     data["customer"] = {
         "name": booking.user.get_full_name() or booking.user.username,
         "email": booking.user.email,
+        "phone": profile.phone if profile else "",
     }
     return data
 
@@ -108,38 +158,103 @@ def booking_with_customer(booking, request):
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_booking_list(request):
-    bookings = Booking.objects.select_related("bike", "user")
+    bookings = Booking.objects.select_related("bike", "user", "user__profile")
     return Response([booking_with_customer(b, request) for b in bookings])
 
 
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def admin_booking_cancel(request, pk):
-    booking = Booking.objects.select_related("bike", "user").filter(pk=pk).first()
+    booking = (
+        Booking.objects.select_related("bike", "user", "user__profile")
+        .filter(pk=pk)
+        .first()
+    )
     if booking is None:
         return Response({"detail": "Booking not found."}, status=404)
-    if booking.status == "cancelled":
-        return Response({"detail": "This booking is already cancelled."}, status=400)
+    if booking.status in ("cancelled", "rejected", "returned"):
+        return Response(
+            {"detail": f"Bookings marked as {booking.status} can't be cancelled."},
+            status=400,
+        )
+    if booking.status == "picked_up":
+        return Response(
+            {"detail": "Active rentals already picked up can't be cancelled online."},
+            status=400,
+        )
     booking.status = "cancelled"
     booking.save(update_fields=["status"])
     return Response(booking_with_customer(booking, request))
 
 
-@api_view(["GET"])
+@api_view(["PATCH"])
+@permission_classes([IsAdminUser])
+def admin_booking_status(request, pk):
+    booking = (
+        Booking.objects.select_related("bike", "user", "user__profile")
+        .filter(pk=pk)
+        .first()
+    )
+    if booking is None:
+        return Response({"detail": "Booking not found."}, status=404)
+
+    new_status = (request.data.get("status") or "").strip()
+    valid_statuses = {choice[0] for choice in Booking.STATUS_CHOICES}
+    if new_status not in valid_statuses:
+        return Response({"detail": "Please choose a valid booking status."}, status=400)
+
+    booking.status = new_status
+    booking.save(update_fields=["status"])
+    return Response(booking_with_customer(booking, request))
+
+
+@api_view(["GET", "POST"])
 @permission_classes([IsAdminUser])
 def admin_bike_list(request):
-    bikes = Bike.objects.order_by("category", "brand", "name")
-    return Response(BikeSerializer(bikes, many=True, context={"request": request}).data)
+    context = {"request": request}
+    if request.method == "GET":
+        bikes = Bike.objects.order_by("category", "brand", "name")
+        return Response(BikeSerializer(bikes, many=True, context=context).data)
+
+    serializer = BikeSerializer(data=request.data, context=context)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data, status=201)
 
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "DELETE"])
 @permission_classes([IsAdminUser])
 def admin_bike_update(request, pk):
     bike = Bike.objects.filter(pk=pk).first()
     if bike is None:
         return Response({"detail": "Motorbike not found."}, status=404)
-    changes = {k: request.data[k] for k in ("rate", "availability") if k in request.data}
-    serializer = BikeSerializer(bike, data=changes, partial=True, context={"request": request})
+
+    if request.method == "DELETE":
+        try:
+            bike.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "detail": "This motorbike has existing bookings and cannot be deleted. Mark it unavailable instead."
+                },
+                status=400,
+            )
+        return Response(status=204)
+
+    editable_fields = (
+        "name",
+        "brand",
+        "category",
+        "engine",
+        "rate",
+        "availability",
+        "registration_number",
+        "image",
+    )
+    changes = {k: request.data[k] for k in editable_fields if k in request.data}
+    serializer = BikeSerializer(
+        bike, data=changes, partial=True, context={"request": request}
+    )
     serializer.is_valid(raise_exception=True)
     serializer.save()
     return Response(serializer.data)

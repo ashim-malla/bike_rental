@@ -1,7 +1,6 @@
 import { useState } from "react"
 import AuthLayout, { AuthIcon } from "../components/AuthLayout"
-
-const API = "http://127.0.0.1:8000"
+import { API } from "../config"
 
 export default function LoginPage({ onNavigate, onAuthenticated }) {
   const [formMessage, setFormMessage] = useState("")
@@ -39,7 +38,7 @@ export default function LoginPage({ onNavigate, onAuthenticated }) {
   }
 
   return (
-    <AuthLayout onHome={() => onNavigate("home")}>
+    <AuthLayout>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#607a54]">
         Welcome back
       </p>
@@ -70,7 +69,7 @@ export default function LoginPage({ onNavigate, onAuthenticated }) {
               type="button"
               onClick={() =>
                 setFormMessage(
-                  "Password reset instructions will be sent to your email.",
+                  "Please contact Spoke support at your nearest rental hub to reset your password.",
                 )
               }
               className="font-semibold text-[#607a54] hover:underline"

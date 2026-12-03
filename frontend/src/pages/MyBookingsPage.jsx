@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-
-const API = "http://127.0.0.1:8000"
+import ConfirmDialog from "../components/ConfirmDialog"
+import { API } from "../config"
 
 const categoryBackgrounds = {
   scooter: "bg-[#d9e8ff]",
@@ -9,12 +9,18 @@ const categoryBackgrounds = {
 }
 
 const statusStyles = {
+  pending: { label: "Pending", className: "bg-[#fff3cd] text-[#7a5a00]" },
   upcoming: { label: "Upcoming", className: "bg-[#e7f2df] text-[#34552d]" },
   active: { label: "On the road", className: "bg-[#d9ff57] text-[#10231d]" },
   completed: {
     label: "Completed",
     className: "bg-[#10231d]/10 text-[#10231d]/60",
   },
+  maintenance: {
+    label: "Maintenance",
+    className: "bg-[#ede9fe] text-[#5b21b6]",
+  },
+  rejected: { label: "Rejected", className: "bg-[#ffe3df] text-[#8a2f25]" },
   cancelled: { label: "Cancelled", className: "bg-[#ffe3df] text-[#8a2f25]" },
 }
 
@@ -36,6 +42,11 @@ const formatDate = (value) =>
 
 function getStatus(booking) {
   if (booking.status === "cancelled") return "cancelled"
+  if (booking.status === "rejected") return "rejected"
+  if (booking.status === "maintenance") return "maintenance"
+  if (booking.status === "returned") return "completed"
+  if (booking.status === "picked_up") return "active"
+  if (booking.status === "pending") return "pending"
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   if (toDate(booking.return_date) < today) return "completed"
@@ -71,7 +82,6 @@ function BookingIcon({ name, className = "h-5 w-5" }) {
 }
 
 export default function MyBookingsPage({
-  onHome,
   onDashboard,
   onBrowse,
 }) {
@@ -80,6 +90,7 @@ export default function MyBookingsPage({
   const [error, setError] = useState("")
   const [filter, setFilter] = useState("all")
   const [cancellingId, setCancellingId] = useState(null)
+  const [confirmBooking, setConfirmBooking] = useState(null)
 
   useEffect(() => {
     const token = localStorage.getItem("spokeToken")
@@ -109,7 +120,6 @@ export default function MyBookingsPage({
   }, [])
 
   const cancelBooking = async (booking) => {
-    if (!window.confirm(`Cancel booking ${booking.reference}?`)) return
     setCancellingId(booking.id)
     setError("")
 
@@ -127,6 +137,7 @@ export default function MyBookingsPage({
         return
       }
       setBookings((list) => list.map((b) => (b.id === data.id ? data : b)))
+      setConfirmBooking(null)
     } catch {
       setError("Could not reach the server. Is Django running?")
     } finally {
@@ -138,35 +149,22 @@ export default function MyBookingsPage({
     if (filter === "all") return true
     const status = getStatus(booking)
     return filter === "upcoming"
-      ? status === "upcoming" || status === "active"
-      : status === filter
+      ? status === "upcoming" || status === "active" || status === "pending"
+      : filter === "cancelled"
+        ? status === "cancelled" || status === "rejected"
+        : status === filter
   })
 
   return (
     <main className="min-h-screen bg-[#f4f1e8] text-[#10231d]">
       <header className="bg-[#132a22] text-white">
-        <nav className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-6 sm:px-8 lg:px-12">
-          <button
-            onClick={onHome}
-            className="flex items-center gap-3"
-            aria-label="Back to home"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-full border border-white/30">
-              <span className="h-4 w-4 rounded-full border-[5px] border-[#d9ff57]" />
-            </span>
-            <span className="text-[22px] font-bold tracking-[-0.04em]">
-              spoke.
-            </span>
-          </button>
+        <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-12 sm:px-8 lg:px-12 lg:pb-20 lg:pt-16">
           <button
             onClick={onDashboard}
-            className="flex items-center gap-2 rounded-full border border-white/25 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d9ff57] hover:text-[#d9ff57]"
+            className="mb-6 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#d9ff57] transition hover:text-white"
           >
-            <BookingIcon name="arrow" className="h-4 w-4 rotate-180" /> My
-            dashboard
+            <BookingIcon name="arrow" className="h-4 w-4 rotate-180" /> My dashboard
           </button>
-        </nav>
-        <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-12 sm:px-8 lg:px-12 lg:pb-20 lg:pt-16">
           <p className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
             My bookings
           </p>
@@ -258,7 +256,7 @@ export default function MyBookingsPage({
                 className="overflow-hidden rounded-[24px] bg-white shadow-[0_8px_30px_rgba(16,35,29,0.06)] sm:flex"
               >
                 <div
-                  className={`relative min-h-[170px] shrink-0 overflow-hidden sm:w-56 ${
+                  className={`relative min-h-[140px] shrink-0 overflow-hidden sm:min-h-[160px] sm:w-72 lg:w-80 ${
                     categoryBackgrounds[booking.bike.category] || "bg-[#f1f5ec]"
                   }`}
                 >
@@ -274,33 +272,33 @@ export default function MyBookingsPage({
                     </div>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col p-6">
+                <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#718078]">
                         {booking.reference}
                       </p>
-                      <h3 className="mt-1 text-xl font-bold tracking-[-0.03em]">
+                      <h3 className="mt-0.5 text-lg font-bold tracking-[-0.03em]">
                         {booking.bike.brand} {booking.bike.name}
                       </h3>
-                      <p className="mt-1 text-xs text-[#718078]">
+                      <p className="mt-0.5 text-xs text-[#718078]">
                         {booking.bike.engine}
                         {booking.bike.registration_number &&
                           ` · ${booking.bike.registration_number}`}
                       </p>
                     </div>
                     <span
-                      className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] ${style.className}`}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${style.className}`}
                     >
                       {style.label}
                     </span>
                   </div>
 
-                  <div className="mt-4 flex items-center gap-3 text-sm">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f1f5ec] text-[#607a54]">
+                  <div className="mt-3 flex items-center gap-3 text-sm">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f1f5ec] text-[#607a54]">
                       <BookingIcon name="calendar" className="h-4 w-4" />
                     </span>
-                    <p className="font-semibold">
+                    <p className="text-xs font-semibold sm:text-sm">
                       {formatDate(booking.pickup_date)} –{" "}
                       {formatDate(booking.return_date)}
                       <span className="block text-xs font-normal text-[#718078]">
@@ -313,20 +311,20 @@ export default function MyBookingsPage({
                     </p>
                   </div>
 
-                  <div className="mt-5 flex items-end justify-between gap-4 border-t border-[#10231d]/10 pt-4">
+                  <div className="mt-3.5 flex items-end justify-between gap-4 border-t border-[#10231d]/10 pt-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#718078]">
                         Total
                       </p>
-                      <p className="text-xl font-bold tracking-[-0.03em]">
+                      <p className="text-lg font-bold tracking-[-0.03em]">
                         {formatNpr(booking.total_cost)}
                       </p>
                     </div>
-                    {status === "upcoming" && (
+                    {(status === "upcoming" || status === "pending") && (
                       <button
-                        onClick={() => cancelBooking(booking)}
+                        onClick={() => setConfirmBooking(booking)}
                         disabled={cancellingId === booking.id}
-                        className="rounded-xl border border-[#10231d]/15 px-4 py-2.5 text-xs font-bold transition hover:bg-[#ffe3df] hover:text-[#8a2f25] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-xl border border-[#10231d]/15 px-4 py-2 text-xs font-bold transition hover:bg-[#ffe3df] hover:text-[#8a2f25] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {cancellingId === booking.id
                           ? "Cancelling…"
@@ -340,6 +338,27 @@ export default function MyBookingsPage({
           })}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmBooking)}
+        title={
+          confirmBooking
+            ? `Cancel booking ${confirmBooking.reference}?`
+            : "Cancel booking?"
+        }
+        description={
+          confirmBooking
+            ? `This will cancel your reservation for ${confirmBooking.bike.brand} ${confirmBooking.bike.name} (${formatDate(confirmBooking.pickup_date)} – ${formatDate(confirmBooking.return_date)}).`
+            : ""
+        }
+        confirmLabel="Yes, cancel booking"
+        cancelLabel="Keep booking"
+        busy={Boolean(confirmBooking && cancellingId === confirmBooking.id)}
+        onClose={() => setConfirmBooking(null)}
+        onConfirm={() => {
+          if (confirmBooking) cancelBooking(confirmBooking)
+        }}
+      />
     </main>
   )
 }
