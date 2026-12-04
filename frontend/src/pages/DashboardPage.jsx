@@ -148,7 +148,7 @@ function BookingCard({ booking, onCancel, cancellingId }) {
   return (
     <article className="overflow-hidden rounded-[22px] bg-white shadow-[0_8px_30px_rgba(16,35,29,0.06)] sm:flex">
       <div
-        className={`relative min-h-[140px] shrink-0 overflow-hidden sm:min-h-[156px] sm:w-56 ${
+        className={`relative min-h-[120px] shrink-0 overflow-hidden sm:min-h-[136px] sm:w-44 lg:w-48 ${
           categoryBackgrounds[booking.bike.category] || "bg-[#f1f5ec]"
         }`}
       >
