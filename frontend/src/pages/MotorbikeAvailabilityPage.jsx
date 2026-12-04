@@ -142,10 +142,15 @@ export default function MotorbikeAvailabilityPage({
                   </div>
                 )}
                 <span
-                  className={`absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.13em] ${
+                  className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.13em] ${
                     motorbike.availability ? "text-[#44603b]" : "text-[#8a2f25]"
                   }`}
                 >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      motorbike.availability ? "bg-[#77a85f]" : "bg-[#c55b4c]"
+                    }`}
+                  />
                   {motorbike.availability ? "Available" : "Unavailable"}
                 </span>
                 <span className="absolute right-4 top-4 rounded-full bg-[#10231d] px-3 py-1.5 text-[10px] font-bold capitalize text-white">

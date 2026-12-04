@@ -170,49 +170,28 @@ export default function HomePage({ fleet, onNavigate }) {
       >
         <div className="mx-auto grid max-w-[1344px] overflow-hidden rounded-[30px] bg-[#203a31] lg:grid-cols-2">
           <div className="p-8 sm:p-12 lg:p-16">
-            <div className="flex items-center gap-1 text-[#d9ff57]">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Icon key={star} name="star" className="h-4 w-4 fill-current" />
-              ))}
-              <span className="ml-3 text-xs font-bold text-white">
-                4.9 from 2,000+ riders
-              </span>
-            </div>
-            <blockquote className="mt-10 max-w-xl text-3xl font-medium leading-[1.2] tracking-[-0.035em] sm:text-4xl">
-              “The easiest part of our trip. We picked up two motorbikes in
-              minutes and explored more of the valley in one afternoon than we
-              thought possible.”
-            </blockquote>
-            <div className="mt-9 flex items-center gap-4">
-              <div className="grid h-11 w-11 place-items-center rounded-full bg-[#d9ff57] font-bold text-[#10231d]">
-                JM
-              </div>
-              <div>
-                <p className="text-sm font-bold">Jamie & Morgan</p>
-                <p className="text-xs text-white/55">Weekend riders</p>
-              </div>
-            </div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d9ff57]">
+              Our Location
+            </p>
+            <h2 className="mt-6 max-w-xl text-3xl font-medium leading-[1.25] tracking-[-0.03em] sm:text-4xl">
+              Pokhara Wheels is based in Pokhara, Nepal, conveniently located to
+              help you explore the beautiful city and its surrounding
+              destinations on two wheels.
+            </h2>
+            <p className="mt-6 max-w-xl text-base leading-7 text-white/75">
+              Start your journey with us and enjoy a hassle-free riding
+              experience.
+            </p>
           </div>
           <div className="relative min-h-[380px]">
-            <img
-              src="https://images.unsplash.com/photo-1650731657643-e602cbff9bad?auto=format&fit=crop&w=1200&q=85"
-              alt="Motorbike riders exploring the city"
-              className="absolute inset-0 h-full w-full object-cover"
+            <iframe
+              title="Pokhara Wheels location on Google Maps"
+              src="https://maps.google.com/maps?q=Lakeside,Pokhara,Nepal&t=&z=14&ie=UTF8&iwloc=&output=embed"
+              className="absolute inset-0 h-full w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
             />
-            <div className="absolute bottom-6 left-6 right-6 flex items-center justify-between rounded-2xl bg-[#fffdf7] p-4 text-[#10231d] shadow-xl">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-[#d9ff57]">
-                  <Icon name="location" className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-sm font-bold">12 rental hubs citywide</p>
-                  <p className="text-xs text-[#718078]">
-                    There’s always a motorbike nearby
-                  </p>
-                </div>
-              </div>
-              <Icon name="arrow" className="h-5 w-5" />
-            </div>
           </div>
         </div>
         <div className="mx-auto mt-16 flex max-w-[1344px] flex-col items-start justify-between gap-8 border-t border-white/15 pt-8 sm:flex-row sm:items-center">

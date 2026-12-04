@@ -45,33 +45,17 @@ function Icon({ name, className = "h-5 w-5" }) {
   )
 }
 
-export default function MotorbikesPage({
-  onViewMotorbike,
-  initialDates = null,
-  onClearDates,
-}) {
+export default function MotorbikesPage({ onViewMotorbike }) {
   const [inventory, setInventory] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
   const [brand, setBrand] = useState("All brands")
-  const [pickupDate, setPickupDate] = useState(
-    initialDates?.pickupDate || "",
-  )
-  const [returnDate, setReturnDate] = useState(
-    initialDates?.returnDate || "",
-  )
 
   useEffect(() => {
     let ignore = false
-    const params = new URLSearchParams()
-    if (pickupDate && (!returnDate || returnDate >= pickupDate)) {
-      params.set("pickup_date", pickupDate)
-      params.set("return_date", returnDate || pickupDate)
-    }
-    const query = params.toString()
 
-    fetch(`${API}/api/bikes/${query ? `?${query}` : ""}`)
+    fetch(`${API}/api/bikes/`)
       .then((res) => {
         if (!res.ok) throw new Error("Request failed")
         return res.json()
@@ -89,7 +73,7 @@ export default function MotorbikesPage({
     return () => {
       ignore = true
     }
-  }, [pickupDate, returnDate])
+  }, [])
 
   const availableCount = inventory.filter(
     (m) => m.availability && !m.booked_for_dates,
@@ -180,51 +164,6 @@ export default function MotorbikesPage({
           </div>
         </div>
 
-        <div className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl border border-[#10231d]/10 bg-white p-4">
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
-              Pick-up date
-            </span>
-            <input
-              type="date"
-              value={pickupDate}
-              onChange={(event) => {
-                const next = event.target.value
-                setPickupDate(next)
-                if (next && returnDate && returnDate < next) {
-                  setReturnDate(next)
-                }
-              }}
-              className="rounded-xl border border-[#10231d]/15 bg-[#f8f6ef] px-3 py-2 text-xs font-semibold outline-none focus:border-[#607a54]"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
-              Return date
-            </span>
-            <input
-              type="date"
-              value={returnDate}
-              min={pickupDate || undefined}
-              onChange={(event) => setReturnDate(event.target.value)}
-              className="rounded-xl border border-[#10231d]/15 bg-[#f8f6ef] px-3 py-2 text-xs font-semibold outline-none focus:border-[#607a54]"
-            />
-          </label>
-          {(pickupDate || returnDate) && (
-            <button
-              type="button"
-              onClick={() => {
-                setPickupDate("")
-                setReturnDate("")
-                onClearDates?.()
-              }}
-              className="rounded-xl border border-[#10231d]/15 px-3.5 py-2 text-xs font-bold text-[#607a54] transition hover:bg-[#f4f1e8]"
-            >
-              Clear dates
-            </button>
-          )}
-        </div>
-
         {loading && (
           <p className="text-sm text-[#718078]">Loading motorbikes…</p>
         )}
@@ -264,12 +203,19 @@ export default function MotorbikesPage({
                   </div>
                 )}
                 <span
-                  className={`absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.13em] ${
+                  className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.13em] ${
                     !motorbike.availability || motorbike.booked_for_dates
                       ? "text-[#8a2f25]"
                       : "text-[#44603b]"
                   }`}
                 >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      !motorbike.availability || motorbike.booked_for_dates
+                        ? "bg-[#c55b4c]"
+                        : "bg-[#77a85f]"
+                    }`}
+                  />
                   {!motorbike.availability
                     ? "Unavailable"
                     : motorbike.booked_for_dates
