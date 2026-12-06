@@ -24,6 +24,23 @@ class BikeList(ListAPIView):
         category = self.request.query_params.get("category")
         if category:
             queryset = queryset.filter(category=category)
+
+        pickup_str = self.request.query_params.get("pickup_date")
+        return_str = self.request.query_params.get("return_date") or pickup_str
+        if pickup_str and return_str:
+            try:
+                pickup_dt = date.fromisoformat(pickup_str)
+                return_dt = date.fromisoformat(return_str)
+            except ValueError:
+                return queryset
+            if return_dt >= pickup_dt:
+                clash_exists = Booking.objects.filter(
+                    bike=OuterRef("pk"),
+                    status__in=("pending", "confirmed", "picked_up", "maintenance"),
+                    pickup_date__lte=return_dt,
+                    return_date__gte=pickup_dt,
+                )
+                queryset = queryset.annotate(has_date_clash=Exists(clash_exists))
         return queryset
 
 
