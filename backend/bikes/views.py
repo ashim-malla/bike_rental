@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
-from .models import Bike, Booking
+from .models import Bike, Booking, Review
 from .serializers import BikeSerializer, BookingSerializer
 
 
@@ -198,13 +198,27 @@ def admin_booking_status(request, pk):
     if booking is None:
         return Response({"detail": "Booking not found."}, status=404)
 
-    new_status = (request.data.get("status") or "").strip()
-    valid_statuses = {choice[0] for choice in Booking.STATUS_CHOICES}
-    if new_status not in valid_statuses:
-        return Response({"detail": "Please choose a valid booking status."}, status=400)
+    update_fields = []
+    if "status" in request.data:
+        new_status = (request.data.get("status") or "").strip()
+        valid_statuses = {choice[0] for choice in Booking.STATUS_CHOICES}
+        if new_status not in valid_statuses:
+            return Response({"detail": "Please choose a valid booking status."}, status=400)
+        booking.status = new_status
+        update_fields.append("status")
 
-    booking.status = new_status
-    booking.save(update_fields=["status"])
+    if "payment_method" in request.data:
+        new_payment = (request.data.get("payment_method") or "").strip()
+        valid_payments = {choice[0] for choice in Booking.PAYMENT_CHOICES}
+        if new_payment not in valid_payments:
+            return Response({"detail": "Please choose a valid payment method."}, status=400)
+        booking.payment_method = new_payment
+        update_fields.append("payment_method")
+
+    if not update_fields:
+        return Response({"detail": "Nothing to update."}, status=400)
+
+    booking.save(update_fields=update_fields)
     return Response(booking_with_customer(booking, request))
 
 
@@ -258,3 +272,97 @@ def admin_bike_update(request, pk):
     serializer.is_valid(raise_exception=True)
     serializer.save()
     return Response(serializer.data)
+
+
+def review_payload(review):
+    full_name = review.user.get_full_name().strip() or review.user.username
+    return {
+        "id": review.id,
+        "booking_id": review.booking_id,
+        "reference": f"SPK-{review.booking_id:04d}",
+        "customer_name": full_name,
+        "customer_email": review.user.email,
+        "bike_id": review.bike_id,
+        "bike_name": f"{review.bike.brand} {review.bike.name}".strip(),
+        "rating": review.rating,
+        "comment": review.comment,
+        "admin_reply": review.admin_reply,
+        "replied_at": review.replied_at.isoformat() if review.replied_at else None,
+        "created_at": review.created_at.isoformat(),
+        "updated_at": review.updated_at.isoformat(),
+    }
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def review_list(request):
+    if request.method == "GET":
+        reviews = (
+            Review.objects.filter(user=request.user)
+            .select_related("bike", "user", "booking")
+            .order_by("-created_at", "-id")
+        )
+        return Response([review_payload(r) for r in reviews])
+
+    booking_id = request.data.get("booking_id")
+    rating = request.data.get("rating", 5)
+    comment = (request.data.get("comment") or "").strip()
+
+    if not comment:
+        return Response({"detail": "Please write a review comment."}, status=400)
+
+    try:
+        rating_int = int(rating)
+    except (TypeError, ValueError):
+        return Response({"detail": "Rating must be between 1 and 5."}, status=400)
+    if rating_int < 1 or rating_int > 5:
+        return Response({"detail": "Rating must be between 1 and 5."}, status=400)
+
+    booking = (
+        Booking.objects.select_related("bike")
+        .filter(pk=booking_id, user=request.user)
+        .first()
+    )
+    if booking is None:
+        return Response({"detail": "Booking not found."}, status=404)
+
+    review, _ = Review.objects.update_or_create(
+        booking=booking,
+        defaults={
+            "user": request.user,
+            "bike": booking.bike,
+            "rating": rating_int,
+            "comment": comment,
+        },
+    )
+    return Response(review_payload(review), status=201)
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_review_list(request):
+    reviews = Review.objects.select_related("bike", "user", "booking").order_by(
+        "-created_at", "-id"
+    )
+    return Response([review_payload(r) for r in reviews])
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAdminUser])
+def admin_review_reply(request, pk):
+    review = (
+        Review.objects.select_related("bike", "user", "booking")
+        .filter(pk=pk)
+        .first()
+    )
+    if review is None:
+        return Response({"detail": "Review not found."}, status=404)
+
+    reply = (request.data.get("admin_reply") or "").strip()
+    if not reply:
+        return Response({"detail": "Please enter a reply."}, status=400)
+
+    review.admin_reply = reply
+    review.replied_at = timezone.now()
+    review.save(update_fields=["admin_reply", "replied_at", "updated_at"])
+    return Response(review_payload(review))

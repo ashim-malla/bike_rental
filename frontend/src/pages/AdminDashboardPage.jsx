@@ -7,12 +7,13 @@ import CustomerManageModal from "../components/CustomerManageModal"
 import { API } from "../config"
 
 const tabs = [
-  { key: "overview", label: "Overview", icon: "grid" },
-  { key: "bookings", label: "Bookings", icon: "calendar" },
-  { key: "bikes", label: "Bikes", icon: "bike" },
-  { key: "customers", label: "Customers", icon: "users" },
-  { key: "reports", label: "Reports", icon: "chart" },
-  { key: "account", label: "Profile & Security", icon: "user" },
+  { key: "overview", label: "Dashboard", icon: "grid" },
+  { key: "bikes", label: "Manage Bikes", icon: "bike" },
+  { key: "bookings", label: "Manage Bookings", icon: "calendar" },
+  { key: "customers", label: "Manage Customers", icon: "users" },
+  { key: "payments", label: "Payments", icon: "card" },
+  { key: "reviews", label: "Reviews", icon: "star" },
+  { key: "reports", label: "Reports & Analytics", icon: "chart" },
 ]
 
 function AdminIcon({ name, className = "h-4 w-4" }) {
@@ -50,6 +51,15 @@ function AdminIcon({ name, className = "h-4 w-4" }) {
         <path d="M3 3v18h18" />
         <path d="M7 14l4-4 4 3 5-6" />
       </>
+    ),
+    card: (
+      <>
+        <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+        <path d="M2.5 10h19" />
+      </>
+    ),
+    star: (
+      <path d="M12 3l2.8 5.6 6.2.9-4.5 4.4 1.1 6.2L12 17.2 6.4 20.1l1.1-6.2L3 9.5l6.2-.9L12 3z" />
     ),
     user: (
       <>
@@ -464,6 +474,8 @@ export default function AdminDashboardPage({
   const [bookings, setBookings] = useState([])
   const [bikes, setBikes] = useState([])
   const [customers, setCustomers] = useState([])
+  const [reviews, setReviews] = useState([])
+  const [replyDrafts, setReplyDrafts] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [busyId, setBusyId] = useState(null)
@@ -471,6 +483,8 @@ export default function AdminDashboardPage({
   const [bookingSearch, setBookingSearch] = useState("")
   const [bookingStatusFilter, setBookingStatusFilter] = useState("all")
   const [paymentFilter, setPaymentFilter] = useState("all")
+  const [bookingDateFrom, setBookingDateFrom] = useState("")
+  const [bookingDateTo, setBookingDateTo] = useState("")
 
   const [bikeSearch, setBikeSearch] = useState("")
   const [bikeCategoryFilter, setBikeCategoryFilter] = useState("all")
@@ -486,12 +500,18 @@ export default function AdminDashboardPage({
 
   useEffect(() => {
     let ignore = false
-    Promise.all([api("bookings/"), api("bikes/"), api("customers/")])
-      .then(([b, k, c]) => {
+    Promise.all([
+      api("bookings/"),
+      api("bikes/"),
+      api("customers/"),
+      api("reviews/").catch(() => []),
+    ])
+      .then(([b, k, c, r]) => {
         if (ignore) return
         setBookings(b)
         setBikes(k)
         setCustomers(c)
+        setReviews(r)
       })
       .catch((e) => {
         if (!ignore) setError(e.message)
@@ -524,6 +544,48 @@ export default function AdminDashboardPage({
         list.map((b) => (b.id === updated.id ? updated : b)),
       )
       setConfirmCancelBooking(null)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const updatePaymentMethod = async (booking, paymentMethod) => {
+    setBusyId(`p${booking.id}`)
+    setError("")
+    try {
+      const updated = await api(`bookings/${booking.id}/status/`, {
+        method: "PATCH",
+        body: JSON.stringify({ payment_method: paymentMethod }),
+      })
+      setBookings((list) =>
+        list.map((b) => (b.id === updated.id ? updated : b)),
+      )
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const submitReviewReply = async (reviewId) => {
+    const reply = (
+      replyDrafts[reviewId] ??
+      reviews.find((r) => r.id === reviewId)?.admin_reply ??
+      ""
+    ).trim()
+    if (!reply) return
+    setBusyId(`r${reviewId}`)
+    setError("")
+    try {
+      const updated = await api(`reviews/${reviewId}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ admin_reply: reply }),
+      })
+      setReviews((list) =>
+        list.map((r) => (r.id === updated.id ? updated : r)),
+      )
     } catch (e) {
       setError(e.message)
     } finally {
@@ -663,6 +725,12 @@ export default function AdminDashboardPage({
       return false
     }
     if (paymentFilter !== "all" && b.payment_method !== paymentFilter) {
+      return false
+    }
+    if (bookingDateFrom && b.return_date < bookingDateFrom) {
+      return false
+    }
+    if (bookingDateTo && b.pickup_date > bookingDateTo) {
       return false
     }
     const q = bookingSearch.trim().toLowerCase()
@@ -939,11 +1007,15 @@ export default function AdminDashboardPage({
                 <FilterDropdown
                   activeCount={
                     (bookingStatusFilter !== "all" ? 1 : 0) +
-                    (paymentFilter !== "all" ? 1 : 0)
+                    (paymentFilter !== "all" ? 1 : 0) +
+                    (bookingDateFrom ? 1 : 0) +
+                    (bookingDateTo ? 1 : 0)
                   }
                   onReset={() => {
                     setBookingStatusFilter("all")
                     setPaymentFilter("all")
+                    setBookingDateFrom("")
+                    setBookingDateTo("")
                   }}
                 >
                   <label className="block">
@@ -983,6 +1055,30 @@ export default function AdminDashboardPage({
                       <option value="online">Pay online</option>
                     </select>
                   </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
+                        From date
+                      </span>
+                      <input
+                        type="date"
+                        value={bookingDateFrom}
+                        onChange={(e) => setBookingDateFrom(e.target.value)}
+                        className="w-full rounded-xl border border-[#10231d]/15 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-[#607a54]"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
+                        To date
+                      </span>
+                      <input
+                        type="date"
+                        value={bookingDateTo}
+                        onChange={(e) => setBookingDateTo(e.target.value)}
+                        className="w-full rounded-xl border border-[#10231d]/15 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-[#607a54]"
+                      />
+                    </label>
+                  </div>
                 </FilterDropdown>
 
                 <input
@@ -1240,6 +1336,227 @@ export default function AdminDashboardPage({
                 </tr>
               )}
             </Table>
+          </div>
+        )}
+
+        {!loading && tab === "payments" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-[#10231d]/10 sm:grid-cols-3">
+              {[
+                ["Confirmed revenue", formatNpr(revenue)],
+                [
+                  "Online payments",
+                  formatNpr(
+                    paidBookings
+                      .filter((b) => b.payment_method !== "pickup")
+                      .reduce((sum, b) => sum + b.total_cost, 0),
+                  ),
+                ],
+                [
+                  "Pay at pickup",
+                  formatNpr(
+                    paidBookings
+                      .filter((b) => b.payment_method === "pickup")
+                      .reduce((sum, b) => sum + b.total_cost, 0),
+                  ),
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="bg-[#f8f6ef] p-5">
+                  <p className="text-2xl font-semibold tracking-[-0.04em]">
+                    {value}
+                  </p>
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
+                    {label}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <Table
+              headers={[
+                "Reference",
+                "Customer",
+                "Motorbike",
+                "Dates",
+                "Method",
+                "Amount",
+                "Status",
+              ]}
+            >
+              {bookings.map((b) => {
+                const lifecycle = getBookingLifecycle(b, todayIso)
+                const badge = statusBadgeMap[lifecycle]
+                return (
+                  <tr
+                    key={b.id}
+                    className="border-b border-[#10231d]/5 last:border-0"
+                  >
+                    <td className="px-5 py-4 font-bold">{b.reference}</td>
+                    <td className="px-5 py-4">
+                      <span className="font-semibold">{b.customer.name}</span>
+                      <span className="block text-xs text-[#718078]">
+                        {b.customer.email}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      {b.bike.brand} {b.bike.name}
+                    </td>
+                    <td className="px-5 py-4 text-xs">
+                      {formatDate(b.pickup_date)} – {formatDate(b.return_date)}
+                    </td>
+                    <td className="px-5 py-4 text-xs">
+                      <select
+                        aria-label={`Payment method for ${b.reference}`}
+                        value={b.payment_method}
+                        disabled={busyId === `p${b.id}`}
+                        onChange={(e) =>
+                          updatePaymentMethod(b, e.target.value)
+                        }
+                        className="cursor-pointer rounded-full border border-[#10231d]/15 bg-[#f8f6ef] px-3 py-1.5 text-xs font-semibold text-[#10231d] outline-none transition focus:border-[#607a54] disabled:opacity-50"
+                      >
+                        {!["cash", "bank_transfer", "card"].includes(
+                          b.payment_method,
+                        ) && (
+                          <option value={b.payment_method} hidden>
+                            {b.payment_method === "pickup"
+                              ? "Pay at pickup"
+                              : "Pay online"}
+                          </option>
+                        )}
+                        <option value="cash">Cash</option>
+                        <option value="bank_transfer">Bank transfer</option>
+                        <option value="card">Card</option>
+                      </select>
+                    </td>
+                    <td className="px-5 py-4 font-bold">
+                      {formatNpr(b.total_cost)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <Pill className={badge.className}>{badge.label}</Pill>
+                    </td>
+                  </tr>
+                )
+              })}
+              {bookings.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-5 py-8 text-center text-[#718078]"
+                  >
+                    No payment records yet.
+                  </td>
+                </tr>
+              )}
+            </Table>
+          </div>
+        )}
+
+        {!loading && tab === "reviews" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-[#10231d]/10 sm:grid-cols-3">
+              {[
+                ["Total reviews", reviews.length],
+                [
+                  "Average rating",
+                  reviews.length
+                    ? `${(
+                        reviews.reduce((sum, r) => sum + r.rating, 0) /
+                        reviews.length
+                      ).toFixed(1)} / 5`
+                    : "–",
+                ],
+                [
+                  "Pending replies",
+                  reviews.filter((r) => !r.admin_reply).length,
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="bg-[#f8f6ef] p-5">
+                  <p className="text-2xl font-semibold tracking-[-0.04em]">
+                    {value}
+                  </p>
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
+                    {label}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {reviews.length === 0 ? (
+              <div className="rounded-[24px] bg-white p-8 text-center shadow-[0_8px_30px_rgba(16,35,29,0.06)]">
+                <p className="text-lg font-bold">No customer reviews yet.</p>
+                <p className="mt-2 text-sm text-[#718078]">
+                  Reviews submitted by customers on completed rides will appear
+                  here so you can reply.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((review) => {
+                  const draftValue =
+                    replyDrafts[review.id] ?? review.admin_reply ?? ""
+                  const isBusy = busyId === `r${review.id}`
+                  return (
+                    <div
+                      key={review.id}
+                      className="rounded-[24px] bg-white p-6 shadow-[0_8px_30px_rgba(16,35,29,0.06)]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#718078]">
+                            {review.reference} · {review.bike_name}
+                          </p>
+                          <h3 className="mt-1 text-lg font-bold">
+                            {review.customer_name}
+                            <span className="ml-2 text-xs font-normal text-[#718078]">
+                              ({review.customer_email})
+                            </span>
+                          </h3>
+                        </div>
+                        <span className="rounded-full bg-[#d9ff57] px-3 py-1 text-xs font-bold text-[#10231d]">
+                          {review.rating} / 5 ★
+                        </span>
+                      </div>
+
+                      <p className="mt-3 text-sm leading-6 text-[#10231d]">
+                        {review.comment}
+                      </p>
+
+                      <div className="mt-4 border-t border-[#10231d]/10 pt-4">
+                        <label className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#607a54]">
+                          Admin reply
+                          <textarea
+                            rows={2}
+                            value={draftValue}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [review.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Write a reply to this customer…"
+                            className="mt-1.5 w-full rounded-xl border border-[#10231d]/15 bg-[#f8f6ef] px-4 py-2.5 text-sm font-normal text-[#10231d] outline-none focus:border-[#10231d]"
+                          />
+                        </label>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={!draftValue.trim() || isBusy}
+                            onClick={() => submitReviewReply(review.id)}
+                            className="rounded-full bg-[#10231d] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1e3b31] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {isBusy
+                              ? "Saving…"
+                              : review.admin_reply
+                                ? "Update reply"
+                                : "Send reply"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
 

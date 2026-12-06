@@ -263,15 +263,9 @@ export default function DashboardPage({
 
   const [bookingFilter, setBookingFilter] = useState("all")
 
-  const reviewStorageKey = `spokeReviews:${currentUser.id || currentUser.email}`
-  const [reviews, setReviews] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(reviewStorageKey) || "{}")
-    } catch {
-      return {}
-    }
-  })
+  const [reviews, setReviews] = useState({})
   const [reviewDrafts, setReviewDrafts] = useState({})
+  const [reviewBusyId, setReviewBusyId] = useState(null)
 
   const [profileForm, setProfileForm] = useState({
     name: currentUser.name || "",
@@ -295,15 +289,27 @@ export default function DashboardPage({
     const token = localStorage.getItem("spokeToken")
     let ignore = false
 
-    fetch(`${API}/api/bookings/`, {
-      headers: { Authorization: `Token ${token}` },
-    })
-      .then((res) => {
+    Promise.all([
+      fetch(`${API}/api/bookings/`, {
+        headers: { Authorization: `Token ${token}` },
+      }).then((res) => {
         if (!res.ok) throw new Error("Request failed")
         return res.json()
+      }),
+      fetch(`${API}/api/reviews/`, {
+        headers: { Authorization: `Token ${token}` },
       })
-      .then((data) => {
-        if (!ignore) setBookings(data)
+        .then((res) => (res.ok ? res.json() : []))
+        .catch(() => []),
+    ])
+      .then(([bookingData, reviewData]) => {
+        if (ignore) return
+        setBookings(bookingData)
+        const byBooking = {}
+        for (const r of reviewData) {
+          byBooking[r.booking_id] = r
+        }
+        setReviews(byBooking)
       })
       .catch(() => {
         if (!ignore)
@@ -405,21 +411,34 @@ export default function DashboardPage({
     }
   }
 
-  const saveReview = (bookingId) => {
+  const saveReview = async (bookingId) => {
     const draft = reviewDrafts[bookingId] || {}
     const rating = draft.rating || reviews[bookingId]?.rating || 5
     const comment = (draft.comment ?? reviews[bookingId]?.comment ?? "").trim()
     if (!comment) return
-    const next = {
-      ...reviews,
-      [bookingId]: {
-        rating,
-        comment,
-        updatedAt: new Date().toISOString(),
-      },
+    setReviewBusyId(bookingId)
+    setError("")
+    try {
+      const token = localStorage.getItem("spokeToken")
+      const res = await fetch(`${API}/api/reviews/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Token ${token}`,
+        },
+        body: JSON.stringify({ booking_id: bookingId, rating, comment }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.detail || "Could not save your review.")
+        return
+      }
+      setReviews((prev) => ({ ...prev, [bookingId]: data }))
+    } catch {
+      setError("Could not reach the server. Is Django running?")
+    } finally {
+      setReviewBusyId(null)
     }
-    setReviews(next)
-    localStorage.setItem(reviewStorageKey, JSON.stringify(next))
   }
 
   const counts = bookings.reduce(
@@ -1078,12 +1097,30 @@ export default function DashboardPage({
                           <button
                             type="button"
                             onClick={() => saveReview(booking.id)}
-                            disabled={!currentComment.trim()}
+                            disabled={
+                              !currentComment.trim() ||
+                              reviewBusyId === booking.id
+                            }
                             className="rounded-full bg-[#10231d] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1e3b31] disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            {saved ? "Update review" : "Save review"}
+                            {reviewBusyId === booking.id
+                              ? "Saving…"
+                              : saved
+                                ? "Update review"
+                                : "Save review"}
                           </button>
                         </div>
+
+                        {saved?.admin_reply && (
+                          <div className="mt-4 rounded-xl border border-[#10231d]/10 bg-[#f1f5ec] p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#607a54]">
+                              Reply from Pokhara Wheels
+                            </p>
+                            <p className="mt-1 text-sm text-[#10231d]">
+                              {saved.admin_reply}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )
                   })}

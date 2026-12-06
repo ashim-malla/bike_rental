@@ -31,7 +31,13 @@ class Booking(models.Model):
         ("rejected", "Rejected"),
         ("cancelled", "Cancelled"),
     ]
-    PAYMENT_CHOICES = [("pickup", "Pay at pickup"), ("online", "Pay online")]
+    PAYMENT_CHOICES = [
+        ("pickup", "Pay at pickup"),
+        ("online", "Pay online"),
+        ("cash", "Cash"),
+        ("bank_transfer", "Bank transfer"),
+        ("card", "Card"),
+    ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bookings"
@@ -41,7 +47,7 @@ class Booking(models.Model):
     return_date = models.DateField()
     total_cost = models.PositiveIntegerField()
     payment_method = models.CharField(
-        max_length=10, choices=PAYMENT_CHOICES, default="pickup"
+        max_length=20, choices=PAYMENT_CHOICES, default="pickup"
     )
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default="confirmed")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -52,6 +58,25 @@ class Booking(models.Model):
     @property
     def rental_days(self):
         return (self.return_date - self.pickup_date).days + 1
+
+
+class Review(models.Model):
+    booking = models.OneToOneField(
+        Booking, on_delete=models.CASCADE, related_name="review"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews"
+    )
+    bike = models.ForeignKey(Bike, on_delete=models.CASCADE, related_name="reviews")
+    rating = models.PositiveSmallIntegerField(default=5)
+    comment = models.TextField()
+    admin_reply = models.TextField(blank=True, default="")
+    replied_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
     @property
     def reference(self):

@@ -1,3 +1,5 @@
+import { useMemo, useState } from "react"
+
 const revenueStatuses = new Set(["confirmed", "picked_up", "returned"])
 
 const statusOrder = [
@@ -22,15 +24,48 @@ export default function AdminReportsSection({
   customers,
   formatNpr,
 }) {
+  const [rangePreset, setRangePreset] = useState("all")
+  const [customFrom, setCustomFrom] = useState("")
+  const [customTo, setCustomTo] = useState("")
+
   const now = new Date()
   const todayIso = toIsoDate(now)
   const weekAgo = new Date(now)
   weekAgo.setDate(now.getDate() - 6)
   const weekAgoIso = toIsoDate(weekAgo)
+  const monthAgo = new Date(now)
+  monthAgo.setDate(now.getDate() - 29)
+  const monthAgoIso = toIsoDate(monthAgo)
   const monthPrefix = todayIso.slice(0, 7)
 
-  const paidBookings = bookings.filter((b) => revenueStatuses.has(b.status))
   const bookingDate = (b) => (b.created_at || b.pickup_date).slice(0, 10)
+
+  const filteredBookings = useMemo(() => {
+    return bookings.filter((b) => {
+      const d = bookingDate(b)
+      if (rangePreset === "7d") return d >= weekAgoIso && d <= todayIso
+      if (rangePreset === "30d") return d >= monthAgoIso && d <= todayIso
+      if (rangePreset === "month") return d.startsWith(monthPrefix)
+      if (rangePreset === "custom") {
+        if (customFrom && d < customFrom) return false
+        if (customTo && d > customTo) return false
+      }
+      return true
+    })
+  }, [
+    bookings,
+    rangePreset,
+    customFrom,
+    customTo,
+    weekAgoIso,
+    monthAgoIso,
+    todayIso,
+    monthPrefix,
+  ])
+
+  const paidBookings = filteredBookings.filter((b) =>
+    revenueStatuses.has(b.status),
+  )
 
   const dailyBookings = paidBookings.filter((b) => bookingDate(b) === todayIso)
   const weeklyBookings = paidBookings.filter(
@@ -52,11 +87,11 @@ export default function AdminReportsSection({
       ).toFixed(1)
     : "0.0"
 
-  const cancelledCount = bookings.filter(
+  const cancelledCount = filteredBookings.filter(
     (b) => b.status === "cancelled" || b.status === "rejected",
   ).length
-  const cancellationRate = bookings.length
-    ? Math.round((cancelledCount / bookings.length) * 100)
+  const cancellationRate = filteredBookings.length
+    ? Math.round((cancelledCount / filteredBookings.length) * 100)
     : 0
 
   // Most rented bikes
@@ -125,8 +160,130 @@ export default function AdminReportsSection({
   const repeatCustomers = customers.filter((c) => c.booking_count >= 2).length
   const bookedCustomers = customers.filter((c) => c.booking_count >= 1).length
 
+  const topCustomers = useMemo(() => {
+    return [...customers]
+      .filter((c) => (c.booking_count || 0) > 0)
+      .sort(
+        (a, b) =>
+          (b.total_spent ?? 0) - (a.total_spent ?? 0) ||
+          (b.booking_count ?? 0) - (a.booking_count ?? 0),
+      )
+      .slice(0, 5)
+  }, [customers])
+
+  const availableBikesCount = bikes.filter((b) => b.availability).length
+  const fleetAvailabilityPct = bikes.length
+    ? Math.round((availableBikesCount / bikes.length) * 100)
+    : 0
+
+  const categoryPerformance = ["scooter", "street", "adventure"].map((cat) => {
+    const catBookings = paidBookings.filter((b) => b.bike?.category === cat)
+    const rev = sumRevenue(catBookings)
+    const share = totalRevenue > 0 ? Math.round((rev / totalRevenue) * 100) : 0
+    return {
+      category: cat,
+      count: catBookings.length,
+      revenue: rev,
+      share,
+    }
+  })
+
+  const exportCsv = () => {
+    const headers = [
+      "Reference",
+      "Customer",
+      "Email",
+      "Bike",
+      "Category",
+      "Pickup Date",
+      "Return Date",
+      "Days",
+      "Payment Method",
+      "Total Cost (NPR)",
+      "Status",
+    ]
+    const escapeCell = (val) => `"${String(val ?? "").replaceAll('"', '""')}"`
+    const rows = filteredBookings.map((b) =>
+      [
+        b.reference,
+        b.customer?.name,
+        b.customer?.email,
+        `${b.bike?.brand || ""} ${b.bike?.name || ""}`.trim(),
+        b.bike?.category,
+        b.pickup_date,
+        b.return_date,
+        b.rental_days,
+        b.payment_method,
+        b.total_cost,
+        b.status,
+      ]
+        .map(escapeCell)
+        .join(","),
+    )
+    const csv = [headers.join(","), ...rows].join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `spoke-report-${todayIso}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] bg-white p-4 shadow-[0_8px_30px_rgba(16,35,29,0.06)]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            ["all", "All time"],
+            ["7d", "Last 7 days"],
+            ["30d", "Last 30 days"],
+            ["month", "This month"],
+            ["custom", "Custom"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setRangePreset(key)}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                rangePreset === key
+                  ? "bg-[#10231d] text-[#d9ff57]"
+                  : "text-[#627069] hover:bg-black/5"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          {rangePreset === "custom" && (
+            <div className="ml-2 flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                aria-label="Report start date"
+                className="rounded-xl border border-[#10231d]/15 bg-[#f8f6ef] px-3 py-1.5 text-xs font-semibold outline-none"
+              />
+              <span className="text-xs text-[#718078]">to</span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                aria-label="Report end date"
+                className="rounded-xl border border-[#10231d]/15 bg-[#f8f6ef] px-3 py-1.5 text-xs font-semibold outline-none"
+              />
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={filteredBookings.length === 0}
+          className="rounded-full bg-[#d9ff57] px-5 py-2 text-xs font-bold text-[#10231d] transition hover:bg-[#c7ef42] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Export CSV ({filteredBookings.length})
+        </button>
+      </div>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-[#10231d]/10 lg:grid-cols-4">
         {[
           [
@@ -355,6 +512,92 @@ export default function AdminReportsSection({
               currently restricted/deactivated.
             </p>
           )}
+        </section>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-[24px] bg-white p-6 shadow-[0_8px_30px_rgba(16,35,29,0.06)]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#607a54]">
+            Leaderboard
+          </p>
+          <h3 className="mt-1 text-lg font-bold tracking-[-0.03em]">
+            Top customers by spend
+          </h3>
+          <div className="mt-5 space-y-3">
+            {topCustomers.length === 0 ? (
+              <p className="text-sm text-[#718078]">No customer bookings yet.</p>
+            ) : (
+              topCustomers.map((customer, index) => (
+                <div
+                  key={customer.id}
+                  className="flex items-center justify-between gap-4 rounded-2xl bg-[#f8f6ef] px-4 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#10231d] text-xs font-bold text-[#d9ff57]">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">
+                        {customer.name}
+                      </p>
+                      <p className="truncate text-xs text-[#718078]">
+                        {customer.booking_count}{" "}
+                        {customer.booking_count === 1 ? "booking" : "bookings"}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="shrink-0 text-sm font-bold">
+                    {formatNpr(customer.total_spent ?? 0)}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-[24px] bg-white p-6 shadow-[0_8px_30px_rgba(16,35,29,0.06)]">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#607a54]">
+                Fleet & categories
+              </p>
+              <h3 className="mt-1 text-lg font-bold tracking-[-0.03em]">
+                Category performance
+              </h3>
+            </div>
+            <div className="rounded-xl bg-[#f8f6ef] px-3.5 py-2 text-right">
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#718078]">
+                Fleet ready
+              </p>
+              <p className="text-sm font-bold">
+                {availableBikesCount}/{bikes.length} ({fleetAvailabilityPct}%)
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {categoryPerformance.map((item) => (
+              <div key={item.category}>
+                <div className="flex items-baseline justify-between text-xs">
+                  <span className="font-bold capitalize">
+                    {item.category}{" "}
+                    <span className="font-normal text-[#718078]">
+                      ({item.count} {item.count === 1 ? "booking" : "bookings"})
+                    </span>
+                  </span>
+                  <span className="font-semibold">
+                    {formatNpr(item.revenue)} ({item.share}%)
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f4f1e8]">
+                  <div
+                    className="h-full rounded-full bg-[#132a22]"
+                    style={{ width: `${item.share}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </div>
