@@ -47,11 +47,11 @@ export default function HomePage({ fleet, onNavigate }) {
 
       <section
         id="motorbikes"
-        className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28"
+        className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-12"
       >
         <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#607a54]">
+            <p className="mb-4 text-3xl font-bold uppercase tracking-[0.18em] text-[#607a54]">
               Meet the fleet
             </p>
             <h2 className="max-w-xl text-4xl font-semibold leading-[1.05] tracking-[-0.045em] sm:text-6xl">
@@ -166,7 +166,7 @@ export default function HomePage({ fleet, onNavigate }) {
 
       <section
         id="locations"
-        className="scroll-mt-20 bg-[#10231d] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24"
+        className="scroll-mt-20 bg-[#10231d] px-5 pb-10 pt-20 text-white sm:px-8 lg:px-12 lg:pb-12 lg:pt-24"
       >
         <div className="mx-auto grid max-w-[1344px] overflow-hidden rounded-[30px] bg-[#203a31] lg:grid-cols-2">
           <div className="p-8 sm:p-12 lg:p-16">
@@ -194,21 +194,108 @@ export default function HomePage({ fleet, onNavigate }) {
             />
           </div>
         </div>
-        <div className="mx-auto mt-16 flex max-w-[1344px] flex-col items-start justify-between gap-8 border-t border-white/15 pt-8 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full border border-white/30">
-              <span className="h-3.5 w-3.5 rounded-full border-4 border-[#d9ff57]" />
-            </span>
-            <span className="text-xl font-bold tracking-[-0.04em]">spoke.</span>
-          </div>
-          <div className="flex flex-wrap gap-x-8 gap-y-3 text-xs text-white/60">
-            <span className="flex items-center gap-2">
-              <Icon name="shield" className="h-4 w-4" /> Ride protected
-            </span>
-            <span className="flex items-center gap-2">
-              <Icon name="check" className="h-4 w-4" /> Free cancellation
-            </span>
-            <span>© 2026 Spoke Motorbike Rentals</span>
+        <div className="mx-auto mt-12 max-w-[1344px] border-t border-white/15 pt-8">
+          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-start">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full border border-white/30">
+                  <span className="h-3.5 w-3.5 rounded-full border-4 border-[#d9ff57]" />
+                </span>
+                <span className="text-xl font-bold tracking-[-0.04em]">
+                  spoke.
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                {[
+                  {
+                    name: "instagram",
+                    label: "Instagram",
+                    href: "https://instagram.com",
+                  },
+                  {
+                    name: "facebook",
+                    label: "Facebook",
+                    href: "https://facebook.com",
+                  },
+                  {
+                    name: "linkedin",
+                    label: "LinkedIn",
+                    href: "https://linkedin.com",
+                  },
+                ].map((social) => (
+                  <a
+                    key={social.name}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={social.label}
+                    className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-white/75 transition hover:border-[#d9ff57] hover:text-[#d9ff57]"
+                  >
+                    <Icon name={social.name} className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-[#d9ff57]">
+                Quick links
+              </p>
+              <nav
+                aria-label="Footer navigation"
+                className="flex flex-col items-start gap-2.5 text-sm font-medium text-white/80"
+              >
+                <button
+                  type="button"
+                  onClick={() => onNavigate("motorbikes")}
+                  className="transition hover:text-[#d9ff57]"
+                >
+                  Our motorbikes
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById("how")
+                      ?.scrollIntoView({ behavior: "smooth" })
+                  }
+                  className="transition hover:text-[#d9ff57]"
+                >
+                  How it works
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("contact")}
+                  className="transition hover:text-[#d9ff57]"
+                >
+                  Contact Us
+                </button>
+              </nav>
+            </div>
+
+            <div className="flex flex-col items-start gap-2.5 text-xs text-white/75">
+              <a
+                href="tel:+9779804145102"
+                className="flex items-center gap-2 transition hover:text-[#d9ff57]"
+              >
+                <Icon name="phone" className="h-4 w-4 text-[#d9ff57]" />
+                <span>+977 9804145102</span>
+              </a>
+              <span className="flex items-center gap-2">
+                <Icon name="location" className="h-4 w-4 text-[#d9ff57]" />
+                <span>Lakeside Pokhara</span>
+              </span>
+              <a
+                href="mailto:ashim123@gmail.com"
+                className="flex items-center gap-2 transition hover:text-[#d9ff57]"
+              >
+                <Icon name="mail" className="h-4 w-4 text-[#d9ff57]" />
+                <span>ashim123@gmail.com</span>
+              </a>
+              <span className="pt-2 text-white/55">
+                © 2026 Spoke Motorbike Rentals. All rights reserved.
+              </span>
+            </div>
           </div>
         </div>
       </section>

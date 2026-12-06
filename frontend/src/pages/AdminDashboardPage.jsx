@@ -14,6 +14,7 @@ const tabs = [
   { key: "payments", label: "Payments", icon: "card" },
   { key: "reviews", label: "Reviews", icon: "star" },
   { key: "reports", label: "Reports & Analytics", icon: "chart" },
+  { key: "account", label: "Profile & Security", icon: "user" },
 ]
 
 function AdminIcon({ name, className = "h-4 w-4" }) {
