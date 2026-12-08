@@ -1,15 +1,38 @@
+import { useEffect, useRef, useState } from "react"
+import heroBgImg from "../assets/hero-bg-img.webp"
 import Icon from "../components/Icon"
 import { formatNpr, getCategoryCard, motorbikeTypes } from "../data/fleetData"
 
 export default function HomePage({ fleet, onNavigate }) {
+  const mapContainerRef = useRef(null)
+  const [showMap, setShowMap] = useState(false)
+
+  useEffect(() => {
+    const el = mapContainerRef.current
+    if (!el || showMap) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setShowMap(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: "200px" },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [showMap])
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#f4f1e8] text-[#10231d]">
       <section className="relative min-h-[460px] bg-[#132a22] text-white lg:min-h-[520px]">
         <div className="absolute inset-0 lg:left-[49%]">
           <img
-            src="https://images.unsplash.com/photo-1674271641929-9a109157bf02?auto=format&fit=crop&w=1500&q=88"
+            src={heroBgImg}
             alt="Motorbike rider moving through the city"
-            className="h-full w-full object-cover object-[center_37%]"
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover object-bottom"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#132a22]/30 via-[#132a22]/25 to-[#132a22] lg:bg-gradient-to-r lg:from-[#132a22] lg:via-[#132a22]/20 lg:to-transparent" />
         </div>
@@ -183,15 +206,21 @@ export default function HomePage({ fleet, onNavigate }) {
               experience.
             </p>
           </div>
-          <div className="relative min-h-[380px]">
-            <iframe
-              title="Pokhara Wheels location on Google Maps"
-              src="https://maps.google.com/maps?q=Lakeside,Pokhara,Nepal&t=&z=14&ie=UTF8&iwloc=&output=embed"
-              className="absolute inset-0 h-full w-full border-0"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allowFullScreen
-            />
+          <div ref={mapContainerRef} className="relative min-h-[380px] bg-[#172d25]">
+            {showMap ? (
+              <iframe
+                title="Pokhara Wheels location on Google Maps"
+                src="https://maps.google.com/maps?q=Lakeside,Pokhara,Nepal&t=&z=14&ie=UTF8&iwloc=&output=embed"
+                className="absolute inset-0 h-full w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center text-xs font-semibold text-white/60">
+                Loading map…
+              </div>
+            )}
           </div>
         </div>
         <div className="mx-auto mt-12 max-w-[1344px] border-t border-white/15 pt-8">

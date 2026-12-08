@@ -1,6 +1,8 @@
 # bikes/models.py
-from django.db import models
 from django.conf import settings
+from django.db import models
+from django.db.models.signals import post_delete, pre_save
+from django.dispatch import receiver
 
 class Bike(models.Model):
     CATEGORIES = [
@@ -20,6 +22,21 @@ class Bike(models.Model):
 
     def __str__(self):
         return f"{self.brand} {self.name}"
+
+
+@receiver(pre_save, sender=Bike)
+def delete_old_bike_image_on_replace(sender, instance, **kwargs):
+    if not instance.pk:
+        return
+    old = Bike.objects.filter(pk=instance.pk).only("image").first()
+    if old and old.image and old.image != instance.image:
+        old.image.delete(save=False)
+
+
+@receiver(post_delete, sender=Bike)
+def delete_bike_image_on_delete(sender, instance, **kwargs):
+    if instance.image:
+        instance.image.delete(save=False)
 
 class Booking(models.Model):
     STATUS_CHOICES = [
