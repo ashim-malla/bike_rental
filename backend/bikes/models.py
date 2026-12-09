@@ -29,8 +29,8 @@ def delete_old_bike_image_on_replace(sender, instance, **kwargs):
     if not instance.pk:
         return
     old = Bike.objects.filter(pk=instance.pk).only("image").first()
-    if old and old.image and old.image != instance.image:
-        old.image.delete(save=False)
+    if old and old.image and old.image.name != (instance.image.name if instance.image else ""):
+        old.image.storage.delete(old.image.name)
 
 
 @receiver(post_delete, sender=Bike)
